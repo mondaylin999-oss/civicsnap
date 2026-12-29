@@ -54,6 +54,10 @@ export default function App() {
       .sort((a, b) => b.upvotes - a.upvotes || b.createdAt.localeCompare(a.createdAt));
   }, [reports, categoryFilter, statusFilter]);
 
+  const openCount = reports.filter((report) => report.status !== "resolved").length;
+  const inProgressCount = reports.filter((report) => report.status === "in_progress").length;
+  const resolvedCount = reports.filter((report) => report.status === "resolved").length;
+
   function persist(next: Report[]) {
     setReports(next);
     saveReports(next);
@@ -162,8 +166,34 @@ export default function App() {
 
   return (
     <div className="page">
-      <header className="hero">
-        <div>
+      <header className="topbar">
+        <a className="brand" href="#top">
+          <span className="mark" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="28" height="28">
+              <rect width="64" height="64" rx="16" fill="#0c2744" />
+              <path d="M16 42c10-16 22-16 32 0" fill="none" stroke="#e39b12" strokeWidth="4.5" strokeLinecap="round" />
+              <circle cx="32" cy="24" r="6.5" fill="#f4f7fb" />
+            </svg>
+          </span>
+          <span>
+            <strong>CivicSnap</strong>
+            <em>Neighbourhood reports</em>
+          </span>
+        </a>
+        <nav className="topnav" aria-label="Demo sections">
+          <a href="#report">Report</a>
+          <a href="#board">Board</a>
+        </nav>
+        <div className="top-actions">
+          <span className="demo-chip">Demo · stored in this browser</span>
+          <button type="button" className="ghost" onClick={restoreDemo}>
+            Restore demo data
+          </button>
+        </div>
+      </header>
+
+      <section className="hero" id="top">
+        <div className="hero-copy">
           <p className="eyebrow">Vibe-A-Thon 2026 · CivicSnap</p>
           <h1>Snap the problem. Send a complaint the ward office can act on.</h1>
           <p className="lede">
@@ -171,18 +201,30 @@ export default function App() {
             The AI action trigger classifies it, sets urgency, names the department, and drafts the complaint.
           </p>
         </div>
-        <div className="hero-card">
-          <strong>{reports.filter((r) => r.status !== "resolved").length}</strong>
-          <span>open reports on this device</span>
-          <button type="button" className="ghost" onClick={restoreDemo}>
-            Restore demo data
-          </button>
+        <div className="stats" aria-label="Board summary">
+          <article>
+            <strong>{openCount}</strong>
+            <span className="wide-only">open reports on this device</span>
+            <span className="narrow-only">open</span>
+          </article>
+          <article>
+            <strong>{inProgressCount}</strong>
+            <span>in progress</span>
+          </article>
+          <article>
+            <strong>{resolvedCount}</strong>
+            <span>resolved</span>
+          </article>
         </div>
-      </header>
+      </section>
 
-      <main className="layout">
-        <section className="panel">
-          <h2>Report an issue</h2>
+      <main className="workspace">
+        <section className="panel composer" id="report">
+          <div className="panel-head">
+            <p className="kicker">Step 1</p>
+            <h2>Report an issue</h2>
+            <p>Describe what you saw, then run the AI trigger before posting.</p>
+          </div>
           <form onSubmit={analyze}>
             <label>
               What did you see?
@@ -203,12 +245,14 @@ export default function App() {
             </label>
             <label className="file">
               Optional photo
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => onPhoto(e.target.files?.[0])}
-              />
-              <span>{photoName || "JPG or PNG, stored only in this browser"}</span>
+              <span className="file-box">
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => onPhoto(e.target.files?.[0])}
+                />
+                <span>{photoName || "JPG or PNG, stored only in this browser"}</span>
+              </span>
             </label>
             {photoDataUrl ? <img className="preview" src={photoDataUrl} alt="Issue preview" /> : null}
             <button type="submit" className="primary" disabled={analyzing}>
@@ -262,23 +306,35 @@ export default function App() {
           ) : null}
         </section>
 
-        <section className="panel board">
+        <section className="panel board" id="board">
           <div className="board-head">
-            <h2>Community board</h2>
-            <p>Sorted by upvotes so repeated neighbourhood problems rise first.</p>
+            <div>
+              <p className="kicker">Community</p>
+              <h2>Community board</h2>
+              <p>Sorted by upvotes so repeated neighbourhood problems rise first.</p>
+            </div>
+            <span className="count-chip">{visible.length} shown</span>
           </div>
           <div className="filters">
-            <label>
-              Category
-              <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as Category | "all")}>
-                <option value="all">All categories</option>
-                {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="chip-row" role="group" aria-label="Category">
+              <button
+                type="button"
+                className={categoryFilter === "all" ? "chip on" : "chip"}
+                onClick={() => setCategoryFilter("all")}
+              >
+                All categories
+              </button>
+              {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={categoryFilter === value ? "chip on" : "chip"}
+                  onClick={() => setCategoryFilter(value as Category)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <label>
               Status
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as Status | "all")}>
@@ -293,7 +349,7 @@ export default function App() {
           </div>
           <div className="cards">
             {visible.map((report) => (
-              <article key={report.id} className="card">
+              <article key={report.id} className={`card urgency-${report.urgency}`}>
                 <div className="card-top">
                   <span className={`pill ${report.urgency}`}>{report.urgency}</span>
                   <span className="cat">{CATEGORY_LABELS[report.category]}</span>
@@ -326,6 +382,10 @@ export default function App() {
           </div>
         </section>
       </main>
+
+      <footer className="site-foot">
+        Demo · stored in this browser. Reports stay here after reload. Restore demo data resets the board.
+      </footer>
     </div>
   );
 }
